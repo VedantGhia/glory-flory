@@ -10,6 +10,7 @@ export const FH = 1920;
 const BG = '#dee1e7'; // #dde1e8 as decoded from the WebP frames
 const FEATHER = 90;
 const LEN = data.seq.length;
+const SHEETS = Math.ceil(LEN / 2); // two consecutive frames per image, side by side
 
 // cumulative weights -> scroll distance per step
 const cum = [0];
@@ -45,52 +46,57 @@ export class FrameSequence {
   constructor(canvas, { hd }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
-    this.dir = hd ? 'frames/hd' : 'frames/sd';
-    this.images = new Array(LEN);
-    this.loaded = new Uint8Array(LEN);
+    this.dir = hd ? 'seq/hd' : 'seq/sd';
+    this.sheets = new Array(SHEETS);
+    this.loadedSheet = new Uint8Array(SHEETS);
     this.state = { t: 0, glide: 0, layout: null };
     this.onFirst = null;
     this.destroyed = false;
   }
 
-  src(k) {
-    return `${this.dir}/f${String(data.seq[k]).padStart(3, '0')}.webp`;
+  src(sh) {
+    return `${this.dir}/s${String(sh).padStart(3, '0')}.webp`;
+  }
+
+  isLoaded(k) {
+    return this.loadedSheet[k >> 1] === 1;
   }
 
   load() {
-    // first frame, then a coarse pass so any scroll position has something
+    // first image, then a coarse pass so any scroll position has something
     // close to show, then fill in the rest
     const order = [];
     const seen = new Set();
-    const push = (k) => { if (k >= 0 && k < LEN && !seen.has(k)) { seen.add(k); order.push(k); } };
+    const push = (s) => { if (s >= 0 && s < SHEETS && !seen.has(s)) { seen.add(s); order.push(s); } };
     push(0);
-    for (let k = 0; k < LEN; k += 8) push(k);
-    for (let k = 0; k < LEN; k += 2) push(k);
-    for (let k = 0; k < LEN; k++) push(k);
+    for (let s = 0; s < SHEETS; s += 6) push(s);
+    for (let s = 0; s < SHEETS; s += 2) push(s);
+    for (let s = 0; s < SHEETS; s++) push(s);
     let i = 0;
     const next = () => {
       if (this.destroyed || i >= order.length) return;
-      const k = order[i++];
+      const sh = order[i++];
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
-        this.images[k] = img;
-        this.loaded[k] = 1;
-        if (k === 0 && this.onFirst) this.onFirst();
-        if (Math.abs(k - this.state.t) < 2) this.draw();
+        if (this.destroyed) return;
+        this.sheets[sh] = img;
+        this.loadedSheet[sh] = 1;
+        if (sh === 0 && this.onFirst) this.onFirst();
+        if (Math.abs(sh * 2 - this.state.t) < 4) this.draw();
         next();
       };
       img.onerror = next;
-      img.src = this.src(k);
+      img.src = this.src(sh);
     };
-    for (let c = 0; c < 6; c++) next();
+    for (let c = 0; c < 4; c++) next();
   }
 
   nearest(k) {
-    if (this.loaded[k]) return k;
+    if (this.isLoaded(k)) return k;
     for (let d = 1; d < LEN; d++) {
-      if (k - d >= 0 && this.loaded[k - d]) return k - d;
-      if (k + d < LEN && this.loaded[k + d]) return k + d;
+      if (k - d >= 0 && this.isLoaded(k - d)) return k - d;
+      if (k + d < LEN && this.isLoaded(k + d)) return k + d;
     }
     return -1;
   }
@@ -135,8 +141,10 @@ export class FrameSequence {
 
   drawFrame(k, alpha) {
     const ctx = this.ctx;
-    const img = this.images[k];
+    const img = this.sheets[k >> 1];
     if (!img) return;
+    const sw = img.naturalWidth / 2;
+    const sh = img.naturalHeight;
     const tr = frameTransform(data.seq[k]);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -145,7 +153,7 @@ export class FrameSequence {
       ctx.scale(tr.s, tr.s);
       ctx.translate(-tr.ax, -tr.ay);
     }
-    ctx.drawImage(img, 0, 0, FW, FH);
+    ctx.drawImage(img, (k & 1) * sw, 0, sw, sh, 0, 0, FW, FH);
     ctx.restore();
   }
 
@@ -193,7 +201,7 @@ export class FrameSequence {
     const frac = t - a;
     const ka = this.nearest(a);
     if (ka < 0) return;
-    const kb = this.loaded[b] ? b : ka;
+    const kb = this.isLoaded(b) ? b : ka;
     const p = this.placement();
     ctx.setTransform(this.dpr * p.s, 0, 0, this.dpr * p.s, this.dpr * p.x, this.dpr * p.y);
     ctx.imageSmoothingQuality = 'high';
@@ -236,6 +244,6 @@ export class FrameSequence {
 
   destroy() {
     this.destroyed = true;
-    this.images = [];
+    this.sheets = [];
   }
 }
