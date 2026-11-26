@@ -4,6 +4,7 @@
 const img = (slug, n) => `products/${slug}-${n}.webp`;
 
 export const FREE_DELIVERY_FROM = 1500;
+export const INSTAGRAM = { url: 'https://www.instagram.com/gloryflory.in/', handle: '@gloryflory.in' };
 
 export const CATEGORIES = [
   { id: 'lips', name: 'Lips' },

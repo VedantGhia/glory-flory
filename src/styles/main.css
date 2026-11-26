@@ -1731,6 +1731,35 @@ legend {
   width: 100%;
 }
 
+.footer-ig,
+.ig-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ig-link {
+  min-height: 44px;
+  color: var(--ink-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ig-link:hover {
+    color: var(--ink);
+  }
+}
+
+.footer-follow {
+  margin-bottom: 8px;
+  font-size: var(--fs-lede);
+}
+
+.footer-follow a {
+  color: var(--on-mulberry);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .footer-small {
   font-size: var(--fs-small);
   color: var(--on-mulberry-2);

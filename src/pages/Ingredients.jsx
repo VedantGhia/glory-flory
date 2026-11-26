@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { INGREDIENTS, productsWithIngredient } from '../data/products.js';
+import { INGREDIENTS, productsWithIngredient, INSTAGRAM } from '../data/products.js';
+import { InstagramIcon } from '../components/Footer.jsx';
 import { hrefFor } from '../lib/router.js';
 import { useReveal } from '../lib/reveal.js';
 
@@ -98,6 +99,9 @@ export default function Ingredients() {
         <h2 id="cta-title" data-reveal>Find your shade</h2>
         <a className="btn" href={hrefFor('shop')} data-reveal style={{ '--i': 1 }}>
           Shop the collection
+        </a>
+        <a className="ig-link" href={INSTAGRAM.url} target="_blank" rel="noopener noreferrer" data-reveal style={{ '--i': 2 }}>
+          <InstagramIcon /> See every shade worn on Instagram, {INSTAGRAM.handle}
         </a>
       </section>
     </div>

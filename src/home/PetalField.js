@@ -101,6 +101,7 @@ class Layer {
         spin: new THREE.Vector3(rand(-0.25, 0.25), rand(-0.35, 0.35), rand(-0.2, 0.2)),
         drift: new THREE.Vector3(rand(-0.12, 0.12), rand(0.05, 0.16), 0),
         phase: rand(0, 6.28),
+        kick: 0,
         out: new THREE.Vector3(home.x, home.y + 1.5, 0).normalize().multiplyScalar(rand(7, 12)),
         delay: rand(0, 0.35),
       });
@@ -110,6 +111,9 @@ class Layer {
     geo.setAttribute('iFade', this.fadeAttr);
     this.scene.add(this.mesh);
     this.dummy = new THREE.Object3D();
+    this.prevHit = new THREE.Vector3();
+    this.hadHit = false;
+    this.pv = new THREE.Vector2(); // pointer velocity on this layer's plane
   }
 }
 
@@ -118,8 +122,8 @@ export class PetalField {
     this.reduced = reduced;
     const small = window.innerWidth < 700;
     this.layers = [
-      new Layer(backCanvas, small ? 20 : 34, [-5, 0.6], [0.42, 0.72]),
-      new Layer(frontCanvas, small ? 5 : 8, [2.2, 4.4], [0.4, 0.6]),
+      new Layer(backCanvas, small ? 60 : 110, [-5, 0.6], [0.36, 0.66]),
+      new Layer(frontCanvas, small ? 14 : 26, [2.2, 4.4], [0.34, 0.54]),
     ];
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
     this.camera.position.set(0, 0, 14);
@@ -176,7 +180,7 @@ export class PetalField {
     const t = this.clock.elapsedTime;
     const cam = this.camera;
     if (!this.reduced) {
-      this.camTarget.set(this.pointer.x * 0.6, this.pointer.y * 0.35);
+      this.camTarget.set(this.pointer.x * 0.9, this.pointer.y * 0.5);
       cam.position.x += (this.camTarget.x - cam.position.x) * Math.min(1, dt * 2.5);
       cam.position.y += (this.camTarget.y - cam.position.y) * Math.min(1, dt * 2.5);
       cam.lookAt(0, 0, 0);
@@ -188,6 +192,16 @@ export class PetalField {
       this.ray.setFromCamera(this.pointer, cam);
       this.plane.constant = layer === this.layers[1] ? -3.2 : 1.5;
       const hasHit = this.pointerActive && this.ray.ray.intersectPlane(this.plane, this.hit);
+      if (hasHit && layer.hadHit && dt > 0) {
+        const vx = (this.hit.x - layer.prevHit.x) / dt;
+        const vy = (this.hit.y - layer.prevHit.y) / dt;
+        const k = Math.min(1, dt * 12);
+        layer.pv.x += (Math.max(-30, Math.min(30, vx)) - layer.pv.x) * k;
+        layer.pv.y += (Math.max(-30, Math.min(30, vy)) - layer.pv.y) * k;
+      } else {
+        layer.pv.multiplyScalar(0.9);
+      }
+      if (hasHit) { layer.prevHit.copy(this.hit); layer.hadHit = true; }
       const { dummy } = layer;
       for (let i = 0; i < layer.petals.length; i++) {
         const p = layer.petals[i];
@@ -198,26 +212,33 @@ export class PetalField {
           if (p.home.y > 4.8) p.home.y = -4.8;
           if (p.home.x > 8) p.home.x = -8;
           if (p.home.x < -8) p.home.x = 8;
-          // lean away from the pointer (spring back home)
+          // pushed away from the pointer and dragged along its wake, then
+          // springing slowly back home so the disturbance lingers
           p.push.set(0, 0, 0);
           if (hasHit) {
             const dx = p.pos.x - this.hit.x;
             const dy = p.pos.y - this.hit.y;
             const d2 = dx * dx + dy * dy;
-            const r = 2.2;
+            const r = 3.4;
             if (d2 < r * r) {
-              const f = (1 - Math.sqrt(d2) / r) * 9;
-              const inv = 1 / Math.max(Math.sqrt(d2), 0.2);
-              p.push.set(dx * inv * f, dy * inv * f, 0);
+              const d = Math.sqrt(d2);
+              const falloff = 1 - d / r;
+              const f = falloff * falloff * 46;
+              const inv = 1 / Math.max(d, 0.15);
+              p.push.set(dx * inv * f + layer.pv.x * falloff * 5.5, dy * inv * f + layer.pv.y * falloff * 5.5, 0);
+              p.kick += falloff * (Math.abs(layer.pv.x) + Math.abs(layer.pv.y) + 2) * dt * 1.6;
             }
           }
           const target = p.home;
-          p.vel.x += ((target.x - p.pos.x) * 6 + p.push.x) * dt;
-          p.vel.y += ((target.y - p.pos.y) * 6 + p.push.y) * dt;
-          p.vel.multiplyScalar(Math.exp(-dt * 3.2));
+          p.vel.x += ((target.x - p.pos.x) * 3.2 + p.push.x) * dt;
+          p.vel.y += ((target.y - p.pos.y) * 3.2 + p.push.y) * dt;
+          p.vel.multiplyScalar(Math.exp(-dt * 2.4));
           p.pos.x += p.vel.x * dt;
           p.pos.y += p.vel.y * dt;
           p.pos.z = p.home.z;
+          p.kick *= Math.exp(-dt * 1.8);
+          p.rot.x += p.kick * dt * 3 + p.vel.y * dt * 0.25;
+          p.rot.y += p.kick * dt * 2.2 + p.vel.x * dt * 0.25;
           p.rot.x += p.spin.x * dt + p.vel.y * dt * 0.08;
           p.rot.y += p.spin.y * dt + p.vel.x * dt * 0.08;
           p.rot.z += p.spin.z * dt;
