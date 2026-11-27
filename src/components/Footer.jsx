@@ -26,6 +26,7 @@ export default function Footer() {
           <ul>
             <li><a href={hrefFor('shop')}>Shop all</a></li>
             <li><a href={hrefFor('ingredients')}>Our ingredients</a></li>
+            <li><a href={hrefFor('journal')}>Journal</a></li>
             <li><button type="button" className="text-btn" onClick={() => setOpen(true)}>Your bag</button></li>
             <li>
               <a href={INSTAGRAM.url} target="_blank" rel="noopener noreferrer" className="footer-ig">

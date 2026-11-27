@@ -9,6 +9,8 @@ import { PRODUCTS, CATEGORIES, bySlug, formatPrice, fullName } from '../data/pro
 import { useCart } from '../lib/cart.jsx';
 import { hrefFor } from '../lib/router.js';
 import { useReveal } from '../lib/reveal.js';
+import Reviews from './Reviews.jsx';
+import PopUp from './PopUp.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -318,6 +320,8 @@ export default function Home({ navRef }) {
       {createPortal(<canvas className="petals petals--front" ref={setFront} aria-hidden="true" />, document.body)}
       <ShadeExplorer />
       <Collection />
+      <PopUp />
+      <Reviews />
       <IngredientsTeaser />
     </div>
   );

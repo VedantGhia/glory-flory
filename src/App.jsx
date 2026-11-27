@@ -8,6 +8,9 @@ import Shop from './pages/Shop.jsx';
 import Product from './pages/Product.jsx';
 import Checkout from './pages/Checkout.jsx';
 import Ingredients from './pages/Ingredients.jsx';
+import Journal from './pages/Journal.jsx';
+import Article from './pages/Article.jsx';
+import { articleBySlug } from './data/journal.js';
 import { bySlug } from './data/products.js';
 
 const TITLES = {
@@ -15,6 +18,7 @@ const TITLES = {
   shop: 'The collection · Glory Flory',
   ingredients: 'Our ingredients · Glory Flory',
   checkout: 'Checkout · Glory Flory',
+  journal: 'Journal · Glory Flory',
 };
 
 export default function App() {
@@ -25,7 +29,12 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
     const p = route.page === 'product' ? bySlug(route.slug) : null;
-    document.title = p ? `${p.name} in ${p.shade} · Glory Flory` : TITLES[route.page] || 'Glory Flory';
+    const a = route.page === 'article' ? articleBySlug(route.slug) : null;
+    document.title = p
+      ? `${p.name} in ${p.shade} · Glory Flory`
+      : a
+        ? `${a.title} · Glory Flory journal`
+        : TITLES[route.page] || 'Glory Flory';
     document.documentElement.dataset.page = route.page;
   }, [key, route.page, route.slug]);
 
@@ -34,6 +43,8 @@ export default function App() {
   else if (route.page === 'product') view = <Product slug={route.slug} />;
   else if (route.page === 'checkout') view = <Checkout />;
   else if (route.page === 'ingredients') view = <Ingredients />;
+  else if (route.page === 'journal') view = <Journal />;
+  else if (route.page === 'article') view = <Article slug={route.slug} />;
   else view = <Home navRef={navRef} />;
 
   return (
